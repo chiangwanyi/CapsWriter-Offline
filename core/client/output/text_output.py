@@ -44,7 +44,7 @@ class TextOutput:
     """
     
     @staticmethod
-    def strip_punc(text: str) -> str:
+    def strip_punc(text: str, process_name: Optional[str] = None) -> str:
         """
         消除末尾最后一个标点
 
@@ -54,6 +54,7 @@ class TextOutput:
 
         Args:
             text: 原始文本
+            process_name: 当前前台进程名；已查询过时直接传入，避免重复检测窗口
 
         Returns:
             处理后的文本
@@ -64,7 +65,9 @@ class TextOutput:
         # 检查是否在强制去标点的应用中
         force_strip = False
         if Config.trash_punc_apps:
-            process_name = get_active_window_info().get('process_name', '').lower()
+            if process_name is None:
+                process_name = get_active_window_info().get('process_name', '')
+            process_name = process_name.lower()
             if any(app.lower() == process_name for app in Config.trash_punc_apps):
                 force_strip = True
 

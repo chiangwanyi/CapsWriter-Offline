@@ -75,7 +75,8 @@ class ModelPaths:
     fun_asr_nano_gguf_hotwords = Path() / 'hot-server.txt'
 
     # Qwen3-ASR 模型路径，自带标点
-    qwen3_asr_gguf_dir = model_dir / 'Qwen3-ASR' / 'Qwen3-ASR-1.7B'
+    # 使用 Q4_K_M 量化包（LLM 1.28GB + int4 编码器），比原 Q5_K/Q6_K 包更快，识别结果一致
+    qwen3_asr_gguf_dir = model_dir / 'Qwen3-ASR' / 'Qwen3-ASR-1.7B-q4_k'
     qwen3_asr_gguf_encoder_frontend = qwen3_asr_gguf_dir / 'qwen3_asr_encoder_frontend.onnx'
     qwen3_asr_gguf_encoder_backend = qwen3_asr_gguf_dir / 'qwen3_asr_encoder_backend.onnx'
     qwen3_asr_gguf_llm_decode = qwen3_asr_gguf_dir / 'qwen3_asr_llm.gguf'

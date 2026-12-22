@@ -130,6 +130,9 @@ class QwenAudioEncoder:
         # 初始化 ONNX Session Options
         sess_opts = ort.SessionOptions()
         sess_opts.log_severity_level = 3
+        # 限制编码器线程数，留出 CPU 给预览/客户端，避免默认拉满逻辑核争抢
+        sess_opts.intra_op_num_threads = max(1, min(12, os.cpu_count() or 4))
+        sess_opts.inter_op_num_threads = 1
         sess_opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
         sess_opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
         sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL

@@ -32,7 +32,7 @@ class AudioCache:
     用于缓存接收到的音频数据，直到达到分段阈值后提交处理。
     """
     def __init__(self):
-        self.chunks: bytes = b''    # 音频数据缓冲
+        self.chunks: bytearray = bytearray()  # 音频数据缓冲（bytearray 追加为均摊 O(1)）
         self.offset: float = 0.0    # 当前偏移时间（秒）
         self.byte_count: int = 0    # 累计接收字节数
 
@@ -48,7 +48,7 @@ class AudioCache:
 
     def reset(self) -> None:
         """重置缓冲区"""
-        self.chunks = b''
+        self.chunks.clear()
         self.offset = 0.0
         self.byte_count = 0
 
@@ -82,7 +82,7 @@ async def message_handler(websocket, msg: AudioMessage, cache: AudioCache, app) 
     try:
         # base64 解码音频数据（float32, 16kHz, mono）
         data = b64decode(msg.data)
-        cache.chunks += data
+        cache.chunks.extend(data)
         cache.byte_count += len(data)
 
         # 流式草稿预览：仅对请求了预览的麦克风音频投递给预览线程（不参与正式分段）
@@ -105,8 +105,9 @@ async def message_handler(websocket, msg: AudioMessage, cache: AudioCache, app) 
             stride_bytes = AudioFormat.seconds_to_bytes(msg.seg_duration)
 
             while cache.duration >= seg_threshold:
-                segment_data = cache.chunks[:segment_bytes]
-                cache.chunks = cache.chunks[stride_bytes:]
+                # 切成独立 bytes 交给任务队列，再从缓冲区头部移除已消费部分
+                segment_data = bytes(cache.chunks[:segment_bytes])
+                del cache.chunks[:stride_bytes]
 
                 task = Task(
                     type=msg.source,
@@ -139,7 +140,7 @@ async def message_handler(websocket, msg: AudioMessage, cache: AudioCache, app) 
             # 提交最终片段
             task = Task(
                 type=msg.source,
-                data=cache.chunks,
+                data=bytes(cache.chunks),
                 offset=cache.offset,
                 task_id=msg.task_id,
                 socket_id=socket_id,

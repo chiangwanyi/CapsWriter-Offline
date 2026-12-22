@@ -218,6 +218,9 @@ class ResultProcessor:
             except Exception as e:
                 logger.warning(f"繁体转换失败: {e}")
 
+        # 当前活动窗口进程名（整条消息只检测一次，后续复用）
+        process_name = get_active_window_info().get('process_name', '')
+
         # 1. 音素检索，热词替换
         hotword_start = time.monotonic()
         correction_result = self.hotword.get_phoneme_corrector().correct(text, k=10)
@@ -225,7 +228,7 @@ class ResultProcessor:
             text = correction_result.text
 
         # 2. 去掉末尾符号
-        text = TextOutput.strip_punc(text)
+        text = TextOutput.strip_punc(text, process_name)
 
         # 3. 正则替换
         text = self.hotword.get_rule_corrector().substitute(text)
@@ -239,7 +242,7 @@ class ResultProcessor:
         console.print(f'    转录时延：{delay:.2f}s{hotword_label}')
 
         # 先显示原始识别结果
-        original_text_stripped = TextOutput.strip_punc(original_text)
+        original_text_stripped = TextOutput.strip_punc(original_text, process_name)
         console.print(f'    识别结果：[green]{original_text_stripped}')
 
         # 如果发生了热词替换，显示替换后的结果
@@ -267,7 +270,6 @@ class ResultProcessor:
 
         # 窗口兼容性检测
         paste = Config.paste
-        process_name = get_active_window_info().get('process_name', '')
         logger.debug(f"当前活动窗口: {process_name}")
         if any(app.lower() == process_name.lower() for app in Config.paste_apps):
             paste = True

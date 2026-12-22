@@ -54,7 +54,10 @@ class QwenASREngine:
         # 3. 加载识别 LLM
         self.model = llama.LlamaModel(llm_gguf, use_gpu=config.llm_use_gpu)
         self.embedding_table = llama.get_token_embeddings_gguf(llm_gguf)
-        self.ctx = llama.LlamaContext(self.model, n_ctx=config.n_ctx, n_batch=4096, embeddings=False)
+        # n_ubatch 调小到 256：2GB 显存下减小计算缓冲区占用，避免溢出到共享内存拖慢解码
+        self.ctx = llama.LlamaContext(self.model, n_ctx=config.n_ctx, n_batch=4096, n_ubatch=256, embeddings=False)
+        self._batch = None
+        self._batch_capacity = 0
 
         # 缓存 Token ID
         self.ID_IM_START = self.model.token_to_id("<|im_start|>")
@@ -92,6 +95,16 @@ class QwenASREngine:
         
         return total_embd
 
+    def _get_batch(self, total_len: int) -> "llama.LlamaBatch":
+        """复用 LlamaBatch，避免每次解码重复分配/释放大块内存"""
+        need = max(total_len * 4, 8192)
+        if self._batch is None or self._batch_capacity < need:
+            if self._batch is not None:
+                del self._batch
+            self._batch = llama.LlamaBatch(need, self.model.n_embd, 1)
+            self._batch_capacity = need
+        return self._batch
+
     def _decode(
         self, 
         full_embd: np.ndarray,
@@ -107,7 +120,7 @@ class QwenASREngine:
         total_len = full_embd.shape[0]
         pos_base = np.arange(0, total_len, dtype=np.int32)
         pos_arr = np.concatenate([pos_base, pos_base, pos_base, np.zeros(total_len, dtype=np.int32)])
-        batch = llama.LlamaBatch(max(total_len * 4, 8192), self.model.n_embd, 1)
+        batch = self._get_batch(total_len)
         batch.set_embd(full_embd, pos=pos_arr)
         
         # 1. Prefill
@@ -155,8 +168,7 @@ class QwenASREngine:
             
         gen_time = time.time() - t_gen_start
         del sampler  # 释放采样器资源
-        del batch
-            
+        
         if is_last_chunk and not result.is_aborted:
             while display_queue:
                 t = display_queue.popleft()
