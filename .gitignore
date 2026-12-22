@@ -172,6 +172,7 @@ logs/
 .claude
 .vscode
 .agent
+.workbuddy/
 
 diag*.py
 test_*.py 
