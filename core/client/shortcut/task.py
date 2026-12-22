@@ -63,6 +63,13 @@ class ShortcutTask:
         """快捷访问状态单例"""
         return self.app.state
 
+    def _preview_overlay(self):
+        """获取流式预览悬浮窗（未启用时返回 None）"""
+        from config_client import ClientConfig as Config
+        if not Config.stream_preview:
+            return None
+        return getattr(self.app, 'preview_overlay', None)
+
     def _get_recorder(self) -> AudioRecorder:
         """获取 AudioRecorder 实例"""
         if self._recorder_class is None:
@@ -87,6 +94,11 @@ class ShortcutTask:
         # 更新录音状态
         self.state.start_recording(self.recording_start_time)
 
+        # 显示流式草稿悬浮窗
+        overlay = self._preview_overlay()
+        if overlay is not None:
+            overlay.begin()
+
         # 打印动画：正在录音
         self._status.start()
 
@@ -105,6 +117,11 @@ class ShortcutTask:
         self.state.stop_recording()
         self._status.stop()
 
+        # 取消时隐藏流式草稿悬浮窗
+        overlay = self._preview_overlay()
+        if overlay is not None:
+            overlay.cancel()
+
         self.task.cancel()
         self.task = None
 
@@ -115,6 +132,11 @@ class ShortcutTask:
         self.is_recording = False
         self.state.stop_recording()
         self._status.stop()
+
+        # 松手后悬浮窗切换为“识别中…”
+        overlay = self._preview_overlay()
+        if overlay is not None:
+            overlay.waiting()
 
         asyncio.run_coroutine_threadsafe(
             self.state.queue_in.put({

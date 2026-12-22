@@ -91,6 +91,10 @@ class AudioRecorder:
             self.task_id = str(uuid.uuid1())
             logger.debug(f"创建录音任务，任务ID: {self.task_id}")
 
+            # 通知流式预览窗口当前任务 ID（用于过滤旧任务的草稿）
+            if Config.stream_preview and getattr(self.app, 'preview_overlay', None):
+                self.app.preview_overlay.set_task(self.task_id)
+
             self._start_time = 0.0
             self._duration = 0.0
             self._cache = []
@@ -148,6 +152,7 @@ class AudioRecorder:
                         seg_overlap=Config.mic_seg_overlap,
                         context=Config.context,
                         language=Config.language,
+                        preview=Config.stream_preview,
                     )
                     asyncio.create_task(self._send_message(message))
                     
@@ -173,6 +178,7 @@ class AudioRecorder:
                             seg_overlap=Config.mic_seg_overlap,
                             context=Config.context,
                             language=Config.language,
+                            preview=Config.stream_preview,
                         )
                         asyncio.create_task(self._send_message(message))
 
@@ -196,6 +202,7 @@ class AudioRecorder:
                         seg_overlap=Config.mic_seg_overlap,
                         context=Config.context,
                         language=Config.language,
+                        preview=Config.stream_preview,
                     )
                     asyncio.create_task(self._send_message(message))
                     break

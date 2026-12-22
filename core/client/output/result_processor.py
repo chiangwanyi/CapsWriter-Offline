@@ -197,9 +197,19 @@ class ResultProcessor:
                 f"时延: {delay:.2f}s"
             )
 
-        # 如果非最终结果，继续等待
+        # 如果非最终结果：仅用于流式草稿悬浮预览
         if not message.is_final:
+            if Config.stream_preview:
+                overlay = getattr(self.app, 'preview_overlay', None)
+                if overlay is not None:
+                    overlay.update(message.task_id, message.text)
             return
+
+        # 最终结果到达：隐藏悬浮预览窗（若属于当前预览任务）
+        if Config.stream_preview:
+            overlay = getattr(self.app, 'preview_overlay', None)
+            if overlay is not None:
+                overlay.complete_task(message.task_id)
 
         # 繁体转换
         if Config.traditional_convert:

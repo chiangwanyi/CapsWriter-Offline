@@ -63,6 +63,10 @@ class ClientConfig:
 
     enable_tray = True          # 客户端默认启用托盘图标功能
 
+    # 流式草稿预览（方案 C）：按住说话时屏幕底部悬浮显示实时草稿，松手后仍由最终结果上屏
+    # 新生成的 start_client_stream.exe 会自动设置环境变量 CAPSWRITER_STREAM_PREVIEW=1 开启
+    stream_preview = os.environ.get('CAPSWRITER_STREAM_PREVIEW', '') == '1'
+
     # 日志配置
     log_level = 'DEBUG'          # 日志级别：'DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'
 

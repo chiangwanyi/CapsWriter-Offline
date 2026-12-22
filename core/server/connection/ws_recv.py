@@ -9,6 +9,7 @@ import json
 import time
 from base64 import b64decode
 
+import numpy as np
 import websockets
 
 from ..state import console
@@ -83,6 +84,13 @@ async def message_handler(websocket, msg: AudioMessage, cache: AudioCache, app) 
         data = b64decode(msg.data)
         cache.chunks += data
         cache.byte_count += len(data)
+
+        # 流式草稿预览：仅对请求了预览的麦克风音频投递给预览线程（不参与正式分段）
+        # 模型尚未加载完成时也会先入队缓存，加载完成后继续解码，不丢开头
+        if msg.source == 'mic' and msg.preview and hasattr(app, 'preview'):
+            app.preview.ensure_started()
+            samples = np.frombuffer(data, dtype=np.float32) if data else None
+            app.preview.feed(socket_id, msg.task_id, samples, msg.is_final, msg.time_start)
 
         if not msg.is_final:
             # 打印状态消息
@@ -206,6 +214,8 @@ async def ws_recv(websocket, app) -> None:
         sockets.pop(socket_id, None)
         if socket_id in sockets_id:
             sockets_id.remove(socket_id)
+        if hasattr(app, 'preview'):
+            app.preview.drop_socket(socket_id)
 
         console.print(f'[bold red]客户端已断开: {remote[0]}:{remote[1]}[/bold red]\n')
 

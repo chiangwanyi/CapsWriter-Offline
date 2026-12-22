@@ -68,6 +68,13 @@ class CapsWriterClient:
         self.output = TextOutput()
         self.diary = DiaryWriter(base_path=self.base_dir)
 
+        # 流式草稿悬浮预览（仅流式预览模式启用）
+        self.preview_overlay = None
+        if Config.stream_preview:
+            from .ui.stream_preview import StreamPreviewOverlay
+            self.preview_overlay = StreamPreviewOverlay()
+            logger.info("流式草稿悬浮预览已启用")
+
         # 初始化各管理器
         self.ws = WebSocketManager(self)
         self.tray = TrayManager(self)
@@ -100,6 +107,13 @@ class CapsWriterClient:
 
         # 4. 关闭 WebSocket 连接
         self.ws.close_sync()
+
+        # 4.5 关闭流式预览悬浮窗
+        if self.preview_overlay is not None:
+            try:
+                self.preview_overlay.stop()
+            except Exception:
+                pass
 
         # 5. 重置 State
         try:

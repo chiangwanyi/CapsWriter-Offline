@@ -16,6 +16,7 @@ from core.tools.signal_handler import register_signal
 from .worker.process_manager import ProcessManager
 from .connection.server_manager import SocketManager
 from .ui.tray_manager import TrayManager
+from .preview import StreamingPreviewService
 from . import logger
 
 class CapsWriterServer:
@@ -40,6 +41,7 @@ class CapsWriterServer:
         self.process_manager = ProcessManager(self)
         self.socket_manager = SocketManager(self)
         self.tray_manager = TrayManager(self)
+        self.preview = StreamingPreviewService(self)
 
         self.version = __version__
         self.is_alive = False
@@ -66,6 +68,9 @@ class CapsWriterServer:
         logger.info("开始清理服务端资源...")
 
         self.state.queue_out.put(None)
+
+        # 0. 停止流式预览线程
+        self.preview.stop()
 
         # 1. 关闭 WebSocket 服务（立即释放端口）
         self.socket_manager.stop()

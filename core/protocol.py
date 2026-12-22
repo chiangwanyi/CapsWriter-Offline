@@ -25,6 +25,9 @@ class AudioMessage:
         time_start: 录音/音频开始时间戳
         seg_duration: 分段时长（秒）
         seg_overlap: 重叠时长（秒）
+        context: 提示词上下文
+        language: 识别语言
+        preview: 是否同时请求流式草稿预览（客户端悬浮字幕用）
     """
     task_id: str
     source: Literal['mic', 'file']
@@ -35,6 +38,7 @@ class AudioMessage:
     seg_overlap: float = 2.0
     context: str = ''
     language: str = 'auto'
+    preview: bool = False
 
     def to_json(self) -> str:
         """序列化为 JSON 字符串"""
@@ -53,6 +57,7 @@ class AudioMessage:
             seg_overlap=data.get('seg_overlap', 2.0),
             context=data.get('context', ''),
             language=data.get('language', 'auto'),
+            preview=data.get('preview', False),
         )
 
 

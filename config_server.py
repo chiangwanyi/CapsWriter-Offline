@@ -157,6 +157,17 @@ class Qwen3ASRGGUFArgs:
     verbose = False
 
 
+class PreviewConfig:
+    """流式草稿预览配置（按住说话时的实时字幕草稿，最终结果仍由主引擎给出）"""
+
+    enabled = True                                  # 是否启用服务端流式预览
+    model_dir = ModelPaths.model_dir / 'Streaming-Preview'  # sherpa-onnx 在线模型目录
+    sample_rate = 16000
+    feature_dim = 80
+    num_threads = 2                                 # 预览模型推理线程数
+    emit_interval = 0.08                            # 草稿结果最小发送间隔（秒）
+
+
 class ForceAlignerGGUFArgs:
     """Force-Aligner-GGUF 模型参数配置"""
 

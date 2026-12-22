@@ -85,6 +85,7 @@ class Result:
     timestamps: List[float] = field(default_factory=list)
     
     is_final: bool = False
+    preview: bool = False          # 是否为流式草稿预览结果（不进入最终上屏）
 
 @dataclass
 class RecognitionSession:

@@ -148,6 +148,8 @@ cython_debug/
 # 模型文件（体积巨大，只保留下载链接）
 models/*/*/
 models/*.py
+# 流式预览模型（sherpa-onnx 在线 zipformer，约 160MB，不入库）
+models/Streaming-Preview/*.onnx
 
 # 日志与按年归档的文件夹（如 2026/01/...）
 20*/
