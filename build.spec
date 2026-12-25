@@ -54,6 +54,13 @@ try:
 except:
     pass
 
+# 收集对齐器分词（日/韩）所需的模型数据文件
+for pkg in ('nagisa', 'soynlp'):
+    try:
+        datas += collect_data_files(pkg)
+    except Exception as e:
+        print(f"[WARN] 收集 {pkg} 数据失败: {e}")
+
 # 隐藏导入 - 确保所有需要的模块都被包含
 hiddenimports += [
     'websockets',
@@ -66,6 +73,7 @@ hiddenimports += [
     'keyboard',
     'pyclip', 
     'numpy',
+    'numba',
     'sounddevice',
     'pypinyin',
     'watchdog',
@@ -74,7 +82,17 @@ hiddenimports += [
     'sherpa_onnx',
     'PIL',           # Pillow 用于托盘图标
     'PIL.Image',
+    'PIL.ImageTk',
     'pystray',       # 托盘图标库
+    'pynput',
+    'psutil',
+    'tkhtmlview',
+    'markdown_it',
+    'gguf',
+    'sentencepiece',
+    'rapidfuzz',
+    'nagisa',
+    'soynlp',
 ]
 
 # # 对所有模块用 .py 源码而非 .pyc（猴子补丁 _get_module_collection_mode）
@@ -93,7 +111,7 @@ a_1 = Analysis(
     excludes=['IPython',
               'PySide6', 'PySide2', 'PyQt5',
               'matplotlib', 'wx',
-              'funasr', 'pydantic', 'torch',
+              'funasr', 'torch',
               ],
     noarchive=True,
 )
@@ -158,10 +176,48 @@ for name, src, type in a_2.binaries:
 a_2.binaries = filtered_binaries
 
 
+a_3 = Analysis(
+    ['start_client_stream.py'],
+    pathex=[],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=['build_hook.py'],
+    excludes=['IPython',
+              'PySide6', 'PySide2', 'PyQt5',
+              'matplotlib', 'wx',
+              ],
+    noarchive=True,
+)
+
+# 流式预览客户端同样过滤系统 CUDA / ONNX 冗余 DLL
+filtered_binaries = []
+for name, src, type in a_3.binaries:
+    src_lower = src.lower() if isinstance(src, str) else ''
+    is_system_cuda_dll = (
+        '\\nvidia gpu computing toolkit\\cuda\\' in src_lower or
+        '\\nvidia\\cudnn\\' in src_lower or
+        ('\\cuda\\v' in src_lower and '\\bin\\' in src_lower)
+    )
+    is_unwanted_onnx_dll = (
+        'onnxruntime_providers_cuda.dll' in name.lower() or
+        'directml.dll' in name.lower()
+    )
+
+    if not is_system_cuda_dll and not is_unwanted_onnx_dll:
+        filtered_binaries.append((name, src, type))
+    else:
+        reason = "环境 CUDA DLL" if is_system_cuda_dll else "冗余 ONNX DLL"
+        print(f"[INFO] 排除 {reason}: {name} (从 {src} 收集)")
+a_3.binaries = filtered_binaries
+
+
 # 排除不要打包的模块（这些将作为源文件复制）
 private_module = ['core', 'config_client', 'config_server', 'LLM', ]
 
-for which in (a_1, a_2):
+for which in (a_1, a_2, a_3):
     filtered = []
     for name, src, type in which.pure:
         if not any(name == m or name.startswith(m + '.') for m in private_module):
@@ -169,7 +225,7 @@ for which in (a_1, a_2):
     which.pure = filtered
 
 # noarchive 会将私有模块也编译成 .pyc 放进 datas，排除掉以保持源码运行
-for which in (a_1, a_2):
+for which in (a_1, a_2, a_3):
     filtered = []
     for name, src, type in which.datas:
         is_private = any(
@@ -183,6 +239,7 @@ for which in (a_1, a_2):
 
 pyz_1 = PYZ(a_1.pure)
 pyz_2 = PYZ(a_2.pure)
+pyz_3 = PYZ(a_3.pure)
 
 
 exe_1 = EXE(
@@ -226,6 +283,27 @@ exe_2 = EXE(
     contents_directory='internal',
 )
 
+exe_3 = EXE(
+    pyz_3,
+    a_3.scripts,
+    [],
+    exclude_binaries=True,
+    name='start_client_stream',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=True,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=['assets\\\\icon.ico'],
+    # 所有第三方依赖放入 internal 目录
+    contents_directory='internal',
+)
+
 coll = COLLECT(
     exe_1,
     a_1.binaries,
@@ -234,6 +312,10 @@ coll = COLLECT(
     exe_2,
     a_2.binaries,
     a_2.datas,
+
+    exe_3,
+    a_3.binaries,
+    a_3.datas,
 
     strip=False,
     upx=True,
@@ -284,7 +366,7 @@ from platform import system
 from subprocess import run
 
 if system() == 'Windows':
-    link_folders = ['models', 'assets', 'core', 'LLM', 'docs', 'log']  
+    link_folders = ['models', 'assets', 'core', 'LLM', 'docs', 'logs']  
     for folder in link_folders:
         if not exists(folder):
             continue
