@@ -21,13 +21,52 @@ class ResultHandler:
         return cjk + words
 
     @classmethod
-    def smart_split(cls, text: str, min_units: int = 3) -> str:
+    def _hard_wrap(cls, line: str, max_units: int) -> list:
+        """兜底硬换行：整行没有任何标点可切时，按单位数贪心切块，避免超长字幕行"""
+        if cls.count_units(line) <= max_units:
+            return [line]
+        chunks, buf, units = [], "", 0
+        punc = set('，。、；：？！,.;:?!…—·“”‘’"\'()（）[]【】《》')
+        i, n = 0, len(line)
+        while i < n:
+            ch = line[i]
+            if ch.isspace():
+                buf += ch
+                i += 1
+                continue
+            # 标点不计单位、也不单独起行，始终跟随前一个词
+            if ch in punc:
+                buf += ch
+                i += 1
+                continue
+            # 英文/数字按连续串算一个单位，中文按单字算一个单位
+            if ch.isascii() and (ch.isalnum() or ch in "'_-"):
+                j = i
+                while j < n and line[j].isascii() and (line[j].isalnum() or line[j] in "'_-"):
+                    j += 1
+                token = line[i:j]
+                i = j
+            else:
+                token = ch
+                i += 1
+            if units >= max_units and buf.strip():
+                chunks.append(buf.rstrip())
+                buf, units = "", 0
+            buf += token
+            units += 1
+        if buf.strip():
+            chunks.append(buf.rstrip())
+        return chunks
+
+    @classmethod
+    def smart_split(cls, text: str, min_units: int = 3, max_units: int = 30) -> str:
         """
         智能分行功能（两遍处理）
-        1. 保留标点符号；英文标点需后跟空格才切分（避免 3.14 被切分）
+        1. 保留标点符号；中文逗号直接切分；英文逗号需后跟空格/行尾才切分（避免 1,000 被切分）
         2. 第一遍只按强标点（。？.?!）切句，缩写点（如 Philip H. 的 H.）不切
         3. 第二遍在句内按弱标点（，,）分行：两侧片段都超过 min_units 才断，
            任一侧太短（英文按词、中文按字计数）就并入相邻片段
+        4. 兜底：仍超过 max_units 的长行按单位数硬切，防止无标点长段落整段成一行
         """
         # 第一遍：按强标点切句
         parts = re.split(r'([。？]|[.?!](?:\s+|$))', text)
@@ -49,7 +88,8 @@ class ResultHandler:
         # 第二遍：句内按弱标点分行，两侧都够长才断
         lines = []
         for sent in sentences:
-            parts = re.split(r'([，,](?:\s+|$))', sent)
+            # 中文逗号无需后跟空格，直接作为切分点；英文逗号需后跟空格/行尾（避免切 1,000）
+            parts = re.split(r'(，|,(?:\s+|$))', sent)
             segs = []
             for i in range(0, len(parts), 2):
                 segs.append(parts[i] + (parts[i + 1] if i + 1 < len(parts) else ''))
@@ -64,7 +104,11 @@ class ResultHandler:
                 segs[i + 1] = seg + segs[i + 1]
                 lines.pop()
 
-        return "\n".join(lines)
+        # 第三遍：兜底硬切超长行（无标点长段落）
+        wrapped = []
+        for line in lines:
+            wrapped.extend(cls._hard_wrap(line, max_units))
+        return "\n".join(wrapped)
 
     @classmethod
     def save_results(cls, file: Path, message: RecognitionMessage) -> str:
